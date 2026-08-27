@@ -1,0 +1,7 @@
+{
+  "project_intro": "基于 Go 实现的隐私令牌化 API 项目，一款后端服务，完成敏感数据令牌化、受控解令牌与密钥轮换。",
+  "mode": "service",
+  "start": "go run ./cmd/server",
+  "ready_url": "http://127.0.0.1:8080/readyz",
+  "startup_timeout": 30
+}
