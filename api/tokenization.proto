@@ -1,0 +1,12 @@
+syntax = "proto3";
+package privacy.v1;
+option go_package = "example.com/privacy-tokenization-service/api/privacyv1";
+service Tokenize { rpc Batch(BatchRequest) returns (stream BatchResult); }
+service Vault { rpc Resolve(ResolveRequest) returns (ResolveResponse); }
+service Key { rpc Rotate(RotateRequest) returns (RotateResponse); }
+message BatchRequest { string namespace_id=1; string policy_id=2; repeated string values=3; string purpose=4; }
+message BatchResult { uint32 index=1; string token_id=2; string error_code=3; }
+message ResolveRequest { string authorization_id=1; string actor=2; }
+message ResolveResponse { bytes value=1; }
+message RotateRequest { string key_id=1; }
+message RotateResponse { uint32 version=1; }
