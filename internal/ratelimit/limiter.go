@@ -30,6 +30,8 @@ func New(limit int, window time.Duration) *Limiter {
 	return &Limiter{windows: map[string]Bucket{}, Limit: limit, Window: window}
 }
 func (l *Limiter) Allow(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	now := time.Now()
 	b := l.windows[key]
 	if now.Sub(b.Started) >= l.Window {
@@ -57,8 +59,14 @@ func (l *Limiter) Wait(ctx context.Context, key string) error {
 		}
 	}
 }
-func (l *Limiter) Reset(key string) { delete(l.windows, key) }
+func (l *Limiter) Reset(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.windows, key)
+}
 func (l *Limiter) Snapshot() map[string]Bucket {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	o := map[string]Bucket{}
 	for k, v := range l.windows {
 		o[k] = v
