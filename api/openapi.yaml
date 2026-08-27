@@ -1,0 +1,24 @@
+openapi: 3.0.3
+info: {title: Privacy Tokenization Service, version: 1.0.0}
+paths:
+  /healthz: {get: {responses: {'200': {description: healthy}}}}
+  /api/v1/tokenize:
+    post:
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TokenizeRequest'}}}}
+      responses: {'200': {description: token created}}
+  /api/v1/detokenization-requests:
+    post: {responses: {'201': {description: authorization created}}}
+  /api/v1/detokenization-requests/{id}/approve:
+    post: {parameters: [{name: id, in: path, required: true, schema: {type: string}}], responses: {'200': {description: approved}}}
+  /api/v1/detokenization-requests/{id}/resolve:
+    post: {parameters: [{name: id, in: path, required: true, schema: {type: string}}], responses: {'200': {description: resolved}}}
+  /api/v1/tokens/{id}/revoke:
+    post: {parameters: [{name: id, in: path, required: true, schema: {type: string}}], responses: {'200': {description: revoked}}}
+  /api/v1/keys/{id}/rotate:
+    post: {parameters: [{name: id, in: path, required: true, schema: {type: string}}], responses: {'200': {description: rotated}}}
+components:
+  schemas:
+    TokenizeRequest:
+      type: object
+      required: [namespaceID, policyID, value, actor, purpose]
+      properties: {namespaceID: {type: string}, policyID: {type: string}, value: {type: string, writeOnly: true}, actor: {type: string}, purpose: {type: string}}
