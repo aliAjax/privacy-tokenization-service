@@ -48,14 +48,14 @@ func (m *Manager) Acquire(resource, owner string, ttl time.Duration) (Lease, err
 }
 
 func (m *Manager) Renew(resource, owner string, fence uint64, ttl time.Duration) (Lease, error) {
+	if resource == "" || owner == "" || ttl <= 0 {
+		return Lease{}, errors.New("invalid lease request")
+	}
 	m.mu.Lock()
 	current, ok := m.leases[resource]
 	m.mu.Unlock()
-	if !ok || current.Owner != owner {
+	if !ok || current.Owner != owner || current.Fence != fence {
 		return Lease{}, ErrLost
-	}
-	if current.Fence != fence {
-		return Lease{}, ErrStaleFence
 	}
 	if !current.Expires.After(m.now()) {
 		return Lease{}, ErrLost
@@ -63,29 +63,39 @@ func (m *Manager) Renew(resource, owner string, fence uint64, ttl time.Duration)
 	if m.beforeCommit != nil {
 		m.beforeCommit()
 	}
-	current.Expires = m.now().UTC().Add(ttl)
+	// Compare-and-swap: the lease may have lapsed and been handed off to a
+	// new owner during the commit seam. Only commit if this caller's fence
+	// still owns the resource.
 	m.mu.Lock()
-	m.leases[resource] = current
-	m.mu.Unlock()
-	return current, nil
+	defer m.mu.Unlock()
+	fresh, ok := m.leases[resource]
+	if !ok || fresh.Owner != owner || fresh.Fence != fence {
+		return Lease{}, ErrLost
+	}
+	fresh.Expires = m.now().UTC().Add(ttl)
+	m.leases[resource] = fresh
+	return fresh, nil
 }
 
 func (m *Manager) Release(resource, owner string, fence uint64) error {
 	m.mu.Lock()
 	current, ok := m.leases[resource]
 	m.mu.Unlock()
-	if !ok || current.Owner != owner {
+	if !ok || current.Owner != owner || current.Fence != fence {
 		return ErrLost
-	}
-	if current.Fence != fence {
-		return ErrStaleFence
 	}
 	if m.beforeCommit != nil {
 		m.beforeCommit()
 	}
+	// Compare-and-swap: a handoff during the seam changed the fence. Only
+	// delete the lease if this caller still owns it.
 	m.mu.Lock()
+	defer m.mu.Unlock()
+	fresh, ok := m.leases[resource]
+	if !ok || fresh.Owner != owner || fresh.Fence != fence {
+		return ErrLost
+	}
 	delete(m.leases, resource)
-	m.mu.Unlock()
 	return nil
 }
 
@@ -101,6 +111,13 @@ func (m *Manager) Validate(resource string, fence uint64) error {
 	}
 	if m.beforeCommit != nil {
 		m.beforeCommit()
+	}
+	// Re-validate: the fence must still own the resource after the seam.
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	fresh, ok := m.leases[resource]
+	if !ok || !fresh.Expires.After(m.now()) || fresh.Fence != fence {
+		return ErrLost
 	}
 	return nil
 }
