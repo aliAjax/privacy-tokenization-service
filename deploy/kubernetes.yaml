@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: privacy-tokenization}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: privacy-tokenization}}
+  template:
+    metadata: {labels: {app: privacy-tokenization}}
+    spec:
+      containers:
+      - name: api
+        image: privacy-tokenization:local
+        ports: [{containerPort: 8080}]
+        readinessProbe: {httpGet: {path: /readyz, port: 8080}}
+        livenessProbe: {httpGet: {path: /healthz, port: 8080}}
+        securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, runAsNonRoot: true}
+        resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: privacy-tokenization}
+spec: {selector: {app: privacy-tokenization}, ports: [{port: 80, targetPort: 8080}]}
